@@ -1,0 +1,169 @@
+name: funny_ohm
+services:
+  companion:
+    cap_drop:
+      - ALL
+    cpu_shares: 90
+    command: []
+    deploy:
+      resources:
+        limits:
+          memory: 31471M
+    environment:
+      - SERVER_SECRET_KEY=oc9ahng1out9iX1k
+    image: quay.io/invidious/invidious-companion:latest
+    labels:
+      icon: https://icon.casaos.io/main/all/nginx.png
+    logging:
+      options:
+        max-file: "4"
+        max-size: 1G
+    read_only: true
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - type: bind
+        source: /DATA/AppData/invidious/js
+        target: /var/tmp/youtubei.js
+    ports: []
+    devices: []
+    cap_add: []
+    networks:
+      - invidious
+    privileged: false
+    container_name: ""
+    hostname: ""
+  invidious:
+    cpu_shares: 90
+    command: []
+    depends_on:
+      invidious-db:
+        condition: service_started
+        required: true
+    deploy:
+      resources:
+        limits:
+          memory: 31471M
+    environment:
+      - |
+        INVIDIOUS_CONFIG=db:
+          dbname: invidious
+          user: kemal
+          password: kemal
+          host: invidious-db
+          port: 5432
+        check_tables: true
+        invidious_companion:
+        - private_url: http://companion:8282/companion
+        invidious_companion_key: oc9ahng1out9iX1k
+        hmac_key: iu0oBu1ieNgei1ge
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - wget -nv --tries=1 --spider http://127.0.0.1:3000/api/v1/stats || exit
+          1
+      timeout: 5s
+      interval: 30s
+      retries: 2
+    image: quay.io/invidious/invidious:latest
+    labels:
+      icon: https://icon.casaos.io/main/all/nginx.png
+    logging:
+      options:
+        max-file: "4"
+        max-size: 1G
+    restart: unless-stopped
+    ports: []
+    volumes: []
+    devices: []
+    cap_add: []
+    networks:
+      - invidious
+    privileged: false
+    container_name: ""
+    hostname: ""
+  invidious-db:
+    cpu_shares: 90
+    command: []
+    deploy:
+      resources:
+        limits:
+          memory: 31471M
+    environment:
+      - POSTGRES_DB=invidious
+      - POSTGRES_PASSWORD=kemal
+      - POSTGRES_USER=kemal
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - "pg_isready -U  -d "
+    image: docker.io/library/postgres:14
+    labels:
+      icon: https://icon.casaos.io/main/all/nginx.png
+    restart: unless-stopped
+    volumes:
+      - type: bind
+        source: /tmp/casaos-compose-app-2990220795/postgresdata
+        target: /var/lib/postgresql/data
+      - type: bind
+        source: /DATA/AppData/nginx/config/sql
+        target: /config/sql
+      - type: bind
+        source: /tmp/casaos-compose-app-2990220795/docker/init-invidious-db.sh
+        target: /docker-entrypoint-initdb.d/init-invidious-db.sh
+    ports: []
+    devices: []
+    cap_add: []
+    networks:
+      - invidious
+    privileged: false
+    container_name: ""
+    hostname: ""
+  nginx:
+    cpu_shares: 90
+    command: []
+    container_name: nginx-invidious
+    depends_on:
+      invidious:
+        condition: service_started
+        required: true
+    deploy:
+      resources:
+        limits:
+          memory: 31471M
+    hostname: nginx-invidious
+    image: nginx:latest
+    labels:
+      icon: https://icon.casaos.io/main/all/nginx.png
+    ports:
+      - target: 80
+        published: "9080"
+        protocol: tcp
+    restart: unless-stopped
+    volumes:
+      - type: bind
+        source: /DATA/AppData/invidious/nginx.conf
+        target: /etc/nginx/conf.d/default.conf
+    devices: []
+    cap_add: []
+    environment: []
+    networks:
+      - invidious
+    privileged: false
+networks:
+  invidious:
+    name: invidious
+x-casaos:
+  author: self
+  category: self
+  hostname: ""
+  icon: https://icon.casaos.io/main/all/nginx.png
+  index: /
+  is_uncontrolled: false
+  port_map: "9080"
+  scheme: http
+  store_app_id: funny_ohm
+  title:
+    custom: nginx-invidious
+    en_us: nginx
